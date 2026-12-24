@@ -7,6 +7,7 @@ param(
     [ValidatePattern('^https://[a-z0-9.-]+$')][string]$OrigemWeb,
     [ValidatePattern('^srv-[a-z0-9]+$')][string]$ServicoRender,
     [ValidatePattern('^prj_[A-Za-z0-9]+$')][string]$ProjetoVercel,
+    [ValidatePattern('^(tea|usr)-[a-z0-9]+$')][string]$WorkspaceRender,
     [switch]$ConfirmarProducao,
     [switch]$ConfirmarAmbienteRender
 )
@@ -15,13 +16,16 @@ $ErrorActionPreference = 'Stop'
 if ($Etapa -eq 'ConfigurarRender') {
     if (-not $ConfirmarAmbienteRender) { throw 'Configuracao exige -ConfirmarAmbienteRender.' }
 } elseif (-not $ConfirmarProducao) { throw 'Publicacao exige -ConfirmarProducao.' }
-if (-not $OrigemWeb -and $Etapa -eq 'PublicarBackend') {
-    $OrigemWeb = Read-Host 'Origem HTTPS exata do futuro frontend HelpDesk Pro, sem barra final'
+if ($Etapa -eq 'PublicarBackend') {
+    $webPlanejada = 'https://helpdesk-pro-romulobass08.vercel.app'
+    if ($OrigemWeb -and $OrigemWeb -cne $webPlanejada) { throw "Use a origem aprovada $webPlanejada." }
+    $OrigemWeb = $webPlanejada
 }
 if ($OrigemWeb -cnotmatch '^https://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$') {
     throw 'Informe a origem HTTPS exata do frontend.'
 }
 if ($Etapa -ne 'PublicarBackend' -and -not $OrigemApi) { throw 'Informe a origem HTTPS do Render.' }
+. "$PSScriptRoot/Render-WebService.ps1"
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $branchPublicacao = 'master'
@@ -61,52 +65,33 @@ try {
     $token = Read-Host 'Chave da API do Render' -AsSecureString
     $headers = @{ Authorization = 'Bearer ' + [Net.NetworkCredential]::new('', $token).Password }
     try {
-        if (-not $ServicoRender) {
-            $listUrl = 'https://api.render.com/v1/services?type=web_service&includePreviews=false&limit=100'
-            $cursor = $null
-            $seenCursors = @{}
-            $candidates = @(do {
-                $pageUrl = $listUrl
-                if ($cursor) { $pageUrl += '&cursor=' + [uri]::EscapeDataString($cursor) }
-                $page = @(Invoke-RestMethod $pageUrl -Headers $headers -TimeoutSec 30 -MaximumRedirection 0 |
-                    ForEach-Object { $_ })
-                foreach ($entry in $page) {
-                    if ($entry.service -and
-                        ($entry.service.repo -creplace '\.git$','') -ceq ($remote -creplace '\.git$','')) {
-                        $entry.service
-                    }
+        $repository = $remote -replace '\.git$', ''
+        $criar = $false
+        if ($Etapa -eq 'PublicarBackend') {
+            $services = @(Get-RenderServices -Headers $headers)
+            $found = Find-RenderRepositoryService -Services $services -Repository $repository
+            if ($found) {
+                if ($ServicoRender -and $ServicoRender -cne $found.id) {
+                    throw 'O ID informado diverge do servico vinculado ao repositorio.'
                 }
-                $cursor = $null
-                if ($page.Count -eq 100) {
-                    $cursor = $page[-1].cursor
-                    if (-not $cursor -or $seenCursors.ContainsKey($cursor)) {
-                        throw 'Paginacao Render incompleta.'
-                    }
-                    $seenCursors[$cursor] = $true
-                }
-            } while ($cursor))
-            if ($candidates.Count -ne 1 -or $candidates[0].id -cnotmatch '^srv-[a-z0-9]+$') {
-                throw 'O repositorio precisa corresponder a um unico Web Service existente. Confira o painel Render.'
+                $ServicoRender = $found.id
+            } else {
+                if ($ServicoRender) { throw 'O ID informado nao esta vinculado ao repositorio.' }
+                if ($OrigemApi) { throw 'Na criacao, deixe o Render atribuir a URL da API.' }
+                $criar = $true
             }
-            $ServicoRender = $candidates[0].id
+
+            $webStatus = curl.exe --silent --show-error --output NUL --write-out '%{http_code}' --max-time 20 $OrigemWeb
+            if ($LASTEXITCODE -ne 0 -or $webStatus -cnotmatch '^(2[0-9]{2}|404)$') {
+                throw 'A origem do frontend nao respondeu por HTTPS com um estado esperado.'
+            }
+            Write-Host "Origem planejada: $OrigemWeb | HTTP $webStatus"
+            if ((Read-Host 'Confira no painel Vercel se a origem esta reservada para o HelpDesk Pro. Digite CONFIRMAR ORIGEM') -cne 'CONFIRMAR ORIGEM') {
+                throw 'Origem do frontend nao confirmada.'
+            }
         }
-        $url = "https://api.render.com/v1/services/$ServicoRender"
-        $service = Invoke-RestMethod $url -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
-        if (-not $OrigemApi) { $OrigemApi = $service.serviceDetails.url }
-        if ($OrigemApi -cnotmatch '^https://[a-z0-9-]+\.onrender\.com$') {
-            throw 'URL publica do Render nao confirmada.'
-        }
-        if (($service.repo -creplace '\.git$','') -cne ($remote -creplace '\.git$','') `
-            -or $service.serviceDetails.url -cne $OrigemApi -or $service.serviceDetails.plan -cne 'free' `
-            -or $service.branch -cne $branchPublicacao -or $service.type -cne 'web_service' `
-            -or ($service.autoDeployTrigger -cne 'off' -and ($service.autoDeployTrigger -or $service.autoDeploy -cne 'no'))) {
-            throw 'Destino Render diferente do esperado ou deploy automatico ativo.'
-        }
+
         if ($Etapa -in @('ConfigurarRender', 'PublicarBackend')) {
-            Write-Host "Destino: $($service.name) ($ServicoRender), $OrigemApi | CORS: $OrigemWeb"
-            if ((Read-Host 'Confira o servico Free e a cota do workspace. Digite CONFIGURAR RENDER') -cne 'CONFIGURAR RENDER') {
-                throw 'Configuracao cancelada.'
-            }
             $settings = Import-Clixml -LiteralPath 'secrets/helpdesk-api.clixml'
             $validation = Get-Content -LiteralPath 'secrets/helpdesk-api-validado.json' -Raw | ConvertFrom-Json
             if ($validation.Id -cne $settings.Id -or $settings.Id -cnotmatch '^[a-f0-9]{32}$' -or
@@ -121,13 +106,54 @@ try {
             }
             $variables = [ordered]@{
                 NODE_ENV = 'production'; NODE_VERSION = '24.21.0'; HOST = '0.0.0.0'
-                APP_ORIGIN = $OrigemApi; WEB_ORIGIN = $OrigemWeb; COOKIE_SECURE = 'true'
+                WEB_ORIGIN = $OrigemWeb; COOKIE_SECURE = 'true'
                 DB_PROFILE = 'tidb'; DB_HOST = 'gateway01.us-west-2.prod.aws.tidbcloud.com'
                 DB_PORT = '4000'; DB_NAME = 'helpdesk_pro'; DB_USER = $validation.User
                 DB_PASSWORD = [Net.NetworkCredential]::new('', $settings.DbPassword).Password
                 DB_TLS_CA_FILE = '/etc/secrets/helpdesk-tidb-ca.pem'
                 JWT_SECRET = [Net.NetworkCredential]::new('', $settings.JwtSecret).Password
             }
+        }
+
+        if ($criar) {
+            if (-not $WorkspaceRender) {
+                $WorkspaceRender = Read-Host 'ID do workspace Render autorizado (Settings)'
+            }
+            if ($WorkspaceRender -cnotmatch '^(tea|usr)-[a-z0-9]+$') { throw 'ID do workspace Render invalido.' }
+            Write-Host "Criacao: helpdesk-pro-api | workspace $WorkspaceRender | Free | Oregon | $Commit"
+            if ((Read-Host 'Confira a cota Free. A criacao pode iniciar o primeiro deploy. Digite CRIAR E PUBLICAR RENDER') -cne 'CRIAR E PUBLICAR RENDER') {
+                throw 'Criacao cancelada.'
+            }
+            $remoteHead = git ls-remote --exit-code origin "refs/heads/$branchPublicacao"
+            if ($LASTEXITCODE -ne 0 -or ($remoteHead -split '\s+')[0] -cne $Commit) {
+                throw 'O SHA remoto mudou antes da criacao.'
+            }
+            $result = New-RenderFreeWebService -Headers $headers -Repository $repository -Branch $branchPublicacao -WorkspaceId $WorkspaceRender -Name 'helpdesk-pro-api' -EnvironmentVariables $variables -SecretFiles @(@{name='helpdesk-tidb-ca.pem'; content=$ca}) -ConfirmarCriacao
+            $ServicoRender = $result.service.id
+            if ($result.deployId) { $deploy = @{id=$result.deployId} }
+        }
+
+        if ($ServicoRender -cnotmatch '^srv-[a-z0-9]+$') { throw 'ID do servico Render nao confirmado.' }
+        $url = "https://api.render.com/v1/services/$ServicoRender"
+        $service = Invoke-RestMethod $url -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
+        if (-not $OrigemApi) { $OrigemApi = $service.serviceDetails.url }
+        if ($OrigemApi -cnotmatch '^https://[a-z0-9-]+\.onrender\.com$') {
+            throw 'URL publica do Render nao confirmada.'
+        }
+        if (($service.repo -replace '\.git$','').TrimEnd('/') -ine $repository `
+            -or $service.serviceDetails.url -cne $OrigemApi -or $service.serviceDetails.plan -cne 'free' `
+            -or $service.branch -cne $branchPublicacao -or $service.type -cne 'web_service' `
+            -or ($criar -and $service.ownerId -cne $WorkspaceRender) `
+            -or ($service.autoDeployTrigger -cne 'off' -and ($service.autoDeployTrigger -or $service.autoDeploy -cne 'no'))) {
+            throw 'Destino Render diferente do esperado ou deploy automatico ativo.'
+        }
+        Write-Host "Destino: $($service.name) ($ServicoRender), $OrigemApi | CORS: $OrigemWeb"
+
+        if (-not $criar -and $Etapa -in @('ConfigurarRender', 'PublicarBackend')) {
+            if ((Read-Host 'Confira o servico Free e a cota do workspace. Digite CONFIGURAR RENDER') -cne 'CONFIGURAR RENDER') {
+                throw 'Configuracao cancelada.'
+            }
+            $variables['APP_ORIGIN'] = $OrigemApi
             $request = @{
                 Method = 'Put'; Headers = $headers; ContentType = 'application/json'
                 TimeoutSec = 30; MaximumRedirection = 0
@@ -138,18 +164,23 @@ try {
                 $request.Body = @{value=$entry.Value} | ConvertTo-Json -Compress
                 Invoke-RestMethod "$url/env-vars/$($entry.Key)" @request | Out-Null
             }
-            Write-Host 'Variaveis e CA salvas no servico existente. Deploy continua em etapa separada.'
+            Write-Host 'Variaveis e CA salvas no servico existente.'
             if ($Etapa -eq 'ConfigurarRender') { return }
         }
-        if ((Read-Host 'Confira o servico Free e a cota do workspace. Digite PUBLICAR RENDER') -cne 'PUBLICAR RENDER') {
-            throw 'Publicacao cancelada.'
+
+        if (-not $deploy) {
+            if (-not $criar -and (Read-Host 'Confira o servico Free e a cota do workspace. Digite PUBLICAR RENDER') -cne 'PUBLICAR RENDER') {
+                throw 'Publicacao cancelada.'
+            }
+            $deploy = Invoke-RestMethod "$url/deploys" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{commitId=$Commit} | ConvertTo-Json -Compress) -TimeoutSec 30 -MaximumRedirection 0
         }
-        $deploy = Invoke-RestMethod "$url/deploys" -Method Post -Headers $headers -ContentType 'application/json' `
-            -Body (@{commitId=$Commit} | ConvertTo-Json -Compress) -TimeoutSec 30 -MaximumRedirection 0
         if ($deploy.id -cnotmatch '^dep-[a-z0-9]+$') { throw 'Deploy sem ID confirmado.' }
         $deadline = [DateTime]::UtcNow.AddMinutes(20)
         do {
             $current = Invoke-RestMethod "$url/deploys/$($deploy.id)" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
+            if ($current.commit.id -and $current.commit.id -cne $Commit) {
+                throw 'O Render selecionou um SHA diferente do aprovado. Confira o painel.'
+            }
             if ($current.status -ceq 'live' -and $current.commit.id -ceq $Commit) {
                 Write-Host "Render Live: $($deploy.id) | SHA $Commit | $OrigemApi"
                 & "$PSScriptRoot/Test-Publication.ps1" -Etapa Backend -OrigemApi $OrigemApi -OrigemWeb $OrigemWeb
