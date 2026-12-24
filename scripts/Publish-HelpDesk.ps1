@@ -34,12 +34,15 @@ try {
     }
 
     if (-not $ServicoRender) { throw 'Informe o ID do servico Render existente.' }
+    $branchPublicacao = 'master'
     $remote = git remote get-url origin
     if ($LASTEXITCODE -ne 0 -or $remote -cnotmatch '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
         throw 'Configure o remoto HTTPS oficial do projeto.'
     }
-    $remoteHead = git ls-remote --exit-code origin refs/heads/main
-    if ($LASTEXITCODE -ne 0 -or ($remoteHead -split '\s+')[0] -cne $Commit) { throw 'O SHA precisa estar na main remota.' }
+    $remoteHead = git ls-remote --exit-code origin "refs/heads/$branchPublicacao"
+    if ($LASTEXITCODE -ne 0 -or ($remoteHead -split '\s+')[0] -cne $Commit) {
+        throw "O SHA precisa estar na branch remota $branchPublicacao."
+    }
     $token = Read-Host 'Chave da API do Render' -AsSecureString
     $headers = @{ Authorization = 'Bearer ' + [Net.NetworkCredential]::new('', $token).Password }
     $url = "https://api.render.com/v1/services/$ServicoRender"
@@ -47,7 +50,7 @@ try {
         $service = Invoke-RestMethod $url -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
         if (($service.repo -creplace '\.git$','') -cne ($remote -creplace '\.git$','') `
             -or $service.serviceDetails.url -cne $OrigemApi -or $service.serviceDetails.plan -cne 'free' `
-            -or $service.branch -cne 'main' -or $service.type -cne 'web_service' `
+            -or $service.branch -cne $branchPublicacao -or $service.type -cne 'web_service' `
             -or ($service.autoDeployTrigger -cne 'off' -and ($service.autoDeployTrigger -or $service.autoDeploy -cne 'no'))) {
             throw 'Destino Render diferente do esperado ou deploy automatico ativo.'
         }
