@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: helpdesk-api-example
+    runtime: node
+    region: oregon
+    plan: free
+    autoDeployTrigger: 'off'
+    buildCommand: npm ci --include=dev && npm run build:api
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '24.21.0'
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: DB_PROFILE
+        value: tidb
+      - key: APP_ORIGIN
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_TLS_CA_FILE
+        sync: false
+      - key: JWT_SECRET
+        sync: false

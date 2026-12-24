@@ -1,0 +1,21 @@
+name: Verificar aplicação
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:web
+        env:
+          VITE_SOCKET_ORIGIN: ${{ vars.HELPDESK_SOCKET_ORIGIN || 'https://api.example.invalid' }}

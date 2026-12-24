@@ -1,0 +1,50 @@
+# HelpDesk Pro
+
+Central de atendimento fictícia para acompanhar chamados e conversar com a equipe em tempo real. Clientes consultam seus próprios chamados. Atendentes acompanham a fila e assumem chamados disponíveis. Administradores podem atualizar qualquer chamado. A conversa tem histórico paginado, presença na sala, indicação de digitação e recibos de leitura.
+
+## Tecnologias
+
+React, Vite, TypeScript, Styled Components, Flexbox, React Router, Axios e Context API. A API usa Node.js 24, Express, Zod, mysql2 e Socket.IO. O Docker Compose local usa MySQL 8.4 com TLS e volume dedicado.
+
+## Executar no Windows
+
+Use PowerShell 5.1 ou superior, Node.js 24, Docker Desktop com Compose e OpenSSL no PATH ou instalado com o Git para Windows. Execute na raiz deste projeto. Na primeira instalação desta revisão, `npm.cmd install` resolve Socket.IO e atualiza o lockfile herdado do Starter. Depois de conferir e versionar esse lockfile, use `npm.cmd ci` em novas instalações.
+
+```powershell
+Set-Location C:\Projetos\Portfolio2027\02-helpdesk-pro
+npm.cmd install
+.\scripts\Initialize-Local.ps1
+```
+
+O inicializador usa o `.env.example`, gera os três segredos localmente e prepara o TLS do MySQL. Ele preserva valores válidos em reexecuções. Para reutilizá-lo em outro projeto, leve o script e o gerador TLS adjunto, ajuste o `.env.example` ao Compose e preserve as regras de exclusão dos arquivos locais. Continue com:
+
+```powershell
+docker compose up -d --build --wait
+npm.cmd run seed
+```
+
+Abra [HelpDesk Pro](http://localhost:5175) e consulte `ACESSOS-TESTE.txt` para entrar. O seed cria quatro contas fictícias, incluindo dois clientes independentes, e exemplos de chamados. Ele valida o destino local `localhost:3310/helpdesk_dev`, gera senhas próprias, verifica bcrypt e preserva os dados em reexecuções. A API usa a porta 3002. Na primeira inicialização, o Compose aplica as migrações por ordem. Para aplicar a versão 003 em um volume do próprio HelpDesk Pro já inicializado, use `.\scripts\Update-LocalDatabase.ps1`.
+
+## Testar
+
+```powershell
+npm.cmd test
+npm.cmd run build
+$env:VITE_SOCKET_ORIGIN = 'https://api.example.invalid'
+npm.cmd run build:web
+Remove-Item Env:VITE_SOCKET_ORIGIN
+npm.cmd run test:integration
+```
+
+Os testes HTTP precisam de loopback. A integração de autenticação usa os acessos do seed. A integração de chat cria suas próprias contas, categoria e chamado no MySQL do Compose e limpa os registros daquela execução. Para rodar apenas o chat, use `node --import tsx --test scripts/chat.integration.ts` com a API e o MySQL locais ativos. Para conferir manualmente, use perfis separados do navegador para cliente e atendente, abra o mesmo chamado, teste a digitação, envie uma mensagem e confira a leitura. Desative a rede de um perfil, envie pelo outro e confirme o histórico após a reconexão. O segundo cliente deve receber 404 ao tentar abrir o chamado do primeiro.
+
+## Documentação
+
+- [Arquitetura e permissões](docs/ARCHITECTURE.md)
+- [Publicação no Render, Vercel e TiDB Cloud](docs/DEPLOYMENT.md)
+- [Auditoria e critérios de liberação](docs/AUDITORIA-PRODUCAO.md)
+- [Contrato HTTP OpenAPI](docs/openapi.json) e [contrato do Socket.IO](docs/SOCKET-IO.md)
+- [Diagnóstico](docs/TROUBLESHOOTING.md) e [decisões técnicas](docs/TECHNICAL-DECISIONS.md)
+- [Material de estudo](docs/STUDY-GUIDE.md)
+
+SLA avançado e avaliações ficam para versões futuras. A carga de demonstração desta versão é local. Nenhuma instância pública foi criada.
