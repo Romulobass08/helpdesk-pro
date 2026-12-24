@@ -9,7 +9,8 @@ param(
     [ValidatePattern('^prj_[A-Za-z0-9]+$')][string]$ProjetoVercel,
     [ValidatePattern('^(tea|usr)-[a-z0-9]+$')][string]$WorkspaceRender,
     [switch]$ConfirmarProducao,
-    [switch]$ConfirmarAmbienteRender
+    [switch]$ConfirmarAmbienteRender,
+    [switch]$OrigemWebConfirmada
 )
 
 $ErrorActionPreference = 'Stop'
@@ -81,13 +82,15 @@ try {
                 $criar = $true
             }
 
-            $webStatus = curl.exe --silent --show-error --output NUL --write-out '%{http_code}' --max-time 20 $OrigemWeb
-            if ($LASTEXITCODE -ne 0 -or $webStatus -cnotmatch '^(2[0-9]{2}|404)$') {
-                throw 'A origem do frontend nao respondeu por HTTPS com um estado esperado.'
-            }
-            Write-Host "Origem planejada: $OrigemWeb | HTTP $webStatus"
-            if ((Read-Host 'Confira no painel Vercel se a origem esta reservada para o HelpDesk Pro. Digite CONFIRMAR ORIGEM') -cne 'CONFIRMAR ORIGEM') {
-                throw 'Origem do frontend nao confirmada.'
+            if (-not $OrigemWebConfirmada) {
+                $webStatus = curl.exe --silent --show-error --output NUL --write-out '%{http_code}' --max-time 20 $OrigemWeb
+                if ($LASTEXITCODE -ne 0 -or $webStatus -cnotmatch '^(2[0-9]{2}|404)$') {
+                    throw 'A origem do frontend nao respondeu por HTTPS com um estado esperado.'
+                }
+                Write-Host "Origem planejada: $OrigemWeb | HTTP $webStatus"
+                if ((Read-Host 'Confira no painel Vercel se a origem esta reservada para o HelpDesk Pro. Digite CONFIRMAR ORIGEM') -cne 'CONFIRMAR ORIGEM') {
+                    throw 'Origem do frontend nao confirmada.'
+                }
             }
         }
 
@@ -128,56 +131,61 @@ try {
             if ($LASTEXITCODE -ne 0 -or ($remoteHead -split '\s+')[0] -cne $Commit) {
                 throw 'O SHA remoto mudou antes da criacao.'
             }
-            $result = New-RenderFreeWebService -Headers $headers -Repository $repository -Branch $branchPublicacao -WorkspaceId $WorkspaceRender -Name 'helpdesk-pro-api' -EnvironmentVariables $variables -SecretFiles @(@{name='helpdesk-tidb-ca.pem'; content=$ca}) -ConfirmarCriacao
+            $initialVariables = [ordered]@{}
+            foreach ($entry in $variables.GetEnumerator()) { $initialVariables[$entry.Key] = $entry.Value }
+            # Use o mesmo formato que o FinTrack e instale a CA dedicada depois de receber o ID.
+            $initialVariables['APP_ORIGIN'] = 'https://api.example.invalid'
+            $initialVariables['DB_TLS_CA_FILE'] = '/etc/ssl/certs/ca-certificates.crt'
+            $result = New-RenderFreeWebService -Headers $headers -Repository $repository -Branch $branchPublicacao -WorkspaceId $WorkspaceRender -Name 'helpdesk-pro-api' -EnvironmentVariables $initialVariables -ConfirmarCriacao
             $ServicoRender = $result.service.id
-            if ($result.deployId) { $deploy = @{id=$result.deployId} }
+            if ($result.deployId -cmatch '^dep-[a-z0-9]+$') {
+                Write-Host "Deploy inicial do Render: $($result.deployId). O deploy homologado usara a CA dedicada."
+            }
         }
 
         if ($ServicoRender -cnotmatch '^srv-[a-z0-9]+$') { throw 'ID do servico Render nao confirmado.' }
         $url = "https://api.render.com/v1/services/$ServicoRender"
-        $service = Invoke-RestMethod $url -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
+        $service = Invoke-RenderApi -Method Get -Uri $url -Headers $headers -Operation 'Consultar Web Service Render'
         if (-not $OrigemApi) { $OrigemApi = $service.serviceDetails.url }
         if ($OrigemApi -cnotmatch '^https://[a-z0-9-]+\.onrender\.com$') {
             throw 'URL publica do Render nao confirmada.'
         }
-        if (($service.repo -replace '\.git$','').TrimEnd('/') -ine $repository `
+        if (($service.repo.TrimEnd('/') -replace '\.git$','') -ine $repository `
             -or $service.serviceDetails.url -cne $OrigemApi -or $service.serviceDetails.plan -cne 'free' `
             -or $service.branch -cne $branchPublicacao -or $service.type -cne 'web_service' `
-            -or ($criar -and $service.ownerId -cne $WorkspaceRender) `
+            -or ($WorkspaceRender -and $service.ownerId -cne $WorkspaceRender) `
             -or ($service.autoDeployTrigger -cne 'off' -and ($service.autoDeployTrigger -or $service.autoDeploy -cne 'no'))) {
             throw 'Destino Render diferente do esperado ou deploy automatico ativo.'
         }
         Write-Host "Destino: $($service.name) ($ServicoRender), $OrigemApi | CORS: $OrigemWeb"
 
-        if (-not $criar -and $Etapa -in @('ConfigurarRender', 'PublicarBackend')) {
-            if ((Read-Host 'Confira o servico Free e a cota do workspace. Digite CONFIGURAR RENDER') -cne 'CONFIGURAR RENDER') {
+        if ($Etapa -in @('ConfigurarRender', 'PublicarBackend')) {
+            if (-not $criar -and (Read-Host 'Confira o servico Free e a cota do workspace. Digite CONFIGURAR RENDER') -cne 'CONFIGURAR RENDER') {
                 throw 'Configuracao cancelada.'
             }
+
             $variables['APP_ORIGIN'] = $OrigemApi
-            $request = @{
-                Method = 'Put'; Headers = $headers; ContentType = 'application/json'
-                TimeoutSec = 30; MaximumRedirection = 0
-                Body = @{content=$ca} | ConvertTo-Json -Compress
+            $updates = $variables
+            if ($criar) {
+                $updates = [ordered]@{ APP_ORIGIN=$OrigemApi; DB_TLS_CA_FILE=$variables['DB_TLS_CA_FILE'] }
             }
-            Invoke-RestMethod "$url/secret-files/helpdesk-tidb-ca.pem" @request | Out-Null
-            foreach ($entry in $variables.GetEnumerator()) {
-                $request.Body = @{value=$entry.Value} | ConvertTo-Json -Compress
-                Invoke-RestMethod "$url/env-vars/$($entry.Key)" @request | Out-Null
+            $sensitiveValues = @($variables.Values) + $ca
+            Invoke-RenderApi -Method Put -Uri "$url/secret-files/helpdesk-tidb-ca.pem" -Headers $headers -Operation 'Configurar CA no Render' -Body @{content=$ca} -SensitiveValues $sensitiveValues | Out-Null
+            foreach ($entry in $updates.GetEnumerator()) {
+                Invoke-RenderApi -Method Put -Uri "$url/env-vars/$($entry.Key)" -Headers $headers -Operation "Configurar $($entry.Key) no Render" -Body @{value=$entry.Value} -SensitiveValues $sensitiveValues | Out-Null
             }
-            Write-Host 'Variaveis e CA salvas no servico existente.'
+            Write-Host 'Variaveis e CA dedicada salvas no servico.'
             if ($Etapa -eq 'ConfigurarRender') { return }
         }
 
-        if (-not $deploy) {
-            if (-not $criar -and (Read-Host 'Confira o servico Free e a cota do workspace. Digite PUBLICAR RENDER') -cne 'PUBLICAR RENDER') {
-                throw 'Publicacao cancelada.'
-            }
-            $deploy = Invoke-RestMethod "$url/deploys" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{commitId=$Commit} | ConvertTo-Json -Compress) -TimeoutSec 30 -MaximumRedirection 0
+        if (-not $criar -and (Read-Host 'Confira o servico Free e a cota do workspace. Digite PUBLICAR RENDER') -cne 'PUBLICAR RENDER') {
+            throw 'Publicacao cancelada.'
         }
+        $deploy = Invoke-RenderApi -Method Post -Uri "$url/deploys" -Headers $headers -Operation 'Solicitar deploy Render' -Body @{commitId=$Commit}
         if ($deploy.id -cnotmatch '^dep-[a-z0-9]+$') { throw 'Deploy sem ID confirmado.' }
         $deadline = [DateTime]::UtcNow.AddMinutes(20)
         do {
-            $current = Invoke-RestMethod "$url/deploys/$($deploy.id)" -Headers $headers -TimeoutSec 30 -MaximumRedirection 0
+            $current = Invoke-RenderApi -Method Get -Uri "$url/deploys/$($deploy.id)" -Headers $headers -Operation 'Acompanhar deploy Render'
             if ($current.commit.id -and $current.commit.id -cne $Commit) {
                 throw 'O Render selecionou um SHA diferente do aprovado. Confira o painel.'
             }
@@ -200,7 +208,7 @@ try {
         throw 'Operacao Render nao confirmada. Confira o destino, o cofre validado e o estado no painel antes de repetir.'
     }
     finally {
-        if ($request) { $request.Clear() }
+        if ($initialVariables) { $initialVariables.Clear() }
         if ($variables) { $variables.Clear() }
         if ($settings.DbPassword -is [Security.SecureString]) { $settings.DbPassword.Dispose() }
         if ($settings.JwtSecret -is [Security.SecureString]) { $settings.JwtSecret.Dispose() }
