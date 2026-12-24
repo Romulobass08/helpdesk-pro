@@ -4,6 +4,7 @@ services:
     runtime: node
     region: oregon
     plan: free
+    branch: master
     autoDeployTrigger: 'off'
     buildCommand: npm ci --include=dev && npm run build:api
     startCommand: npm start
@@ -34,6 +35,6 @@ services:
       - key: DB_PASSWORD
         sync: false
       - key: DB_TLS_CA_FILE
-        sync: false
+        value: /etc/secrets/helpdesk-tidb-ca.pem
       - key: JWT_SECRET
         sync: false
