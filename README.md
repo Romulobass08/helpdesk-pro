@@ -1,5 +1,10 @@
 # HelpDesk Pro
 
+## Demonstração pública
+
+Abra o [site publicado](https://helpdesk-pro-romulobass08.vercel.app/login) e escolha **Experimentar demonstração**. O botão cria uma sessão individual sem exigir cadastro ou senha. A demonstração oferece chamados fictícios da conta de cliente, com abertura, edição e chat bloqueados. Os perfis de atendente e administrador são exclusivos da homologação privada.
+
+
 Central de atendimento fictícia para acompanhar chamados e conversar com a equipe em tempo real. Clientes consultam seus próprios chamados. Atendentes acompanham a fila e assumem chamados disponíveis. Administradores podem atualizar qualquer chamado. A conversa tem histórico paginado, presença na sala, indicação de digitação e recibos de leitura.
 
 ## Tecnologias

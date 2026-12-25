@@ -68,7 +68,7 @@ export function Dashboard() {
 
   return <Stack>
     <Heading><div><h1>Visão geral</h1><p>{user?.papel === 'cliente' ? 'Acompanhe suas solicitações de suporte.' : 'Acompanhe a fila e organize o atendimento.'}</p></div>
-      {user?.papel === 'cliente' && <Button type="button" onClick={() => setShowForm(!showForm)}>{showForm ? 'Fechar formulário' : 'Abrir chamado'}</Button>}
+      {user?.papel === 'cliente' && user.email !== 'demo@helpdesk.example.test' && <Button type="button" onClick={() => setShowForm(!showForm)}>{showForm ? 'Fechar formulário' : 'Abrir chamado'}</Button>}
     </Heading>
     {error && <ErrorMessage>{error}</ErrorMessage>}
     <Cards aria-label="Chamados por status">

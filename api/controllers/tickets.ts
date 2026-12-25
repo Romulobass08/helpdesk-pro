@@ -1,3 +1,4 @@
+import { demoEmail } from '../demo-account.js'
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
 import { priorities, statuses, type Tickets } from '../database/tickets.js'
@@ -15,7 +16,7 @@ const updateInput = z.strictObject({ status: z.enum(statuses), prioridade: z.enu
 
 export function ticketControllers(store: Tickets) {
   const categories: RequestHandler = async (_req, res) => {
-    res.json({ status: true, mensagem: 'Categorias encontradas.', resultado: await store.categories() })
+    res.json({ status: true, mensagem: 'Categorias encontradas.', resultado: res.locals.user.email === demoEmail ? [] : await store.categories() })
   }
   const overview: RequestHandler = async (_req, res) => {
     res.json({ status: true, mensagem: 'Indicadores calculados.', resultado: await store.overview(res.locals.user) })
@@ -23,6 +24,9 @@ export function ticketControllers(store: Tickets) {
   const list: RequestHandler = async (req, res) => {
     const filter = listInput.parse(req.query)
     const page = await store.list(res.locals.user, filter.status, filter.antes ?? 4_294_967_296)
+    if (res.locals.user.email === demoEmail) {
+      page.items = page.items.map(ticket => ({ ...ticket, atendente: null, atendenteId: null }))
+    }
     res.json({ status: true, mensagem: 'Chamados encontrados.', resultado: [page] })
   }
   const create: RequestHandler = async (req, res) => {
@@ -44,7 +48,7 @@ export function ticketControllers(store: Tickets) {
       res.status(404).json({ status: false, mensagem: 'Chamado não encontrado.', resultado: [] })
       return
     }
-    res.json({ status: true, mensagem: 'Chamado encontrado.', resultado: [ticket] })
+    res.json({ status: true, mensagem: 'Chamado encontrado.', resultado: [res.locals.user.email === demoEmail ? { ...ticket, atendente: null, atendenteId: null } : ticket] })
   }
   const update: RequestHandler = async (req, res) => {
     const user: User = res.locals.user
@@ -64,6 +68,10 @@ export function ticketControllers(store: Tickets) {
     const filter = historyInput.parse(req.query)
     if (!(await store.ticket(res.locals.user, id))) {
       res.status(404).json({ status: false, mensagem: 'Chamado não encontrado.', resultado: [] })
+      return
+    }
+    if (res.locals.user.email === demoEmail) {
+      res.json({ status: true, mensagem: 'Histórico demonstrativo.', resultado: [{ items: [], next: null, receipts: [] }] })
       return
     }
     const page = await store.messages(id, filter.antes)

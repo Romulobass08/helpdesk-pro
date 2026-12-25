@@ -63,7 +63,9 @@ function TicketDetails({ id }: { id: number }) {
               <Button disabled={busy}>Atualizar atendimento</Button>
             </Form>}
         </Panel>
-        <Chat id={id} token={accessToken} userId={user.id} />
+        {user.email === 'demo@helpdesk.example.test'
+          ? <Panel><h2>Conversa</h2><p>O chat fica disponível para contas de atendimento.</p></Panel>
+          : <Chat id={id} token={accessToken} userId={user.id} />}
       </Workspace>
     </>}
   </Stack>

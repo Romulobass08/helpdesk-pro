@@ -1,3 +1,4 @@
+import { demoEmail } from '../demo-account.js'
 import type { Server as HttpServer } from 'node:http'
 import { Server } from 'socket.io'
 import { z } from 'zod'
@@ -19,7 +20,7 @@ export function startChat(server: HttpServer, auth: Store, tickets: Tickets, sec
     try {
       const id = identifier.safeParse(socket.handshake.auth.chamadoId)
       const session = await readSession(auth, secret, socket.handshake.auth.token)
-      if (!id.success || !session || !(await tickets.ticket(session.user, id.data))) {
+      if (!id.success || !session || session.user.email === demoEmail || !(await tickets.ticket(session.user, id.data))) {
         next(new Error('Conversa indisponível.'))
         return
       }
@@ -38,7 +39,7 @@ export function startChat(server: HttpServer, auth: Store, tickets: Tickets, sec
     async function allowed(peer: typeof socket) {
       if (Date.now() >= peer.data.expires) return
       const user = await auth.sessionUser(peer.data.sid)
-      if (user && user.id === peer.data.user.id && await tickets.ticket(user, id)) return user
+      if (user && user.email !== demoEmail && user.id === peer.data.user.id && await tickets.ticket(user, id)) return user
     }
 
     async function publish(event: string, data?: unknown) {
