@@ -53,3 +53,7 @@ Os testes HTTP precisam de loopback. A integração de autenticação usa os ace
 - [Material de estudo](docs/STUDY-GUIDE.md)
 
 SLA avançado e avaliações ficam para versões futuras. A carga de demonstração desta versão é local. Nenhuma instância pública foi criada.
+
+## Primeiro acesso à demonstração
+
+A tela de acesso é exibida imediatamente. O botão da demonstração é habilitado após a API confirmar a disponibilidade. Falhas transitórias na leitura são recuperadas em até seis tentativas. Se o ambiente continuar indisponível, use **Tentar novamente**. O acesso ao chat e aos chamados continua sujeito às permissões do servidor.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { Button, ErrorMessage, Loading } from '../components/components.js'
 import { AuthProvider, errorMessage, useAuth } from '../contexts/AuthContext.js'
 import { Dashboard } from '../pages/Dashboard.js'
@@ -10,9 +10,11 @@ import { Main, Shell, Sidebar } from './App.styles.js'
 const roles = { admin: 'Administrador', atendente: 'Atendente', cliente: 'Cliente' }
 
 function Workspace() {
+  const { pathname } = useLocation()
   const auth = useAuth()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  if (!auth.user && pathname === '/') return <Login />
   if (auth.loading) return <Main><Loading /></Main>
   if (!auth.user) return <Navigate to="/login" replace />
 
