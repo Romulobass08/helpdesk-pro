@@ -1,3 +1,4 @@
+import { localShowcase, localShowcaseEnabled } from '../demo-showcase.js'
 import { demoEmail } from '../demo-account.js'
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
@@ -19,10 +20,14 @@ export function ticketControllers(store: Tickets) {
     res.json({ status: true, mensagem: 'Categorias encontradas.', resultado: res.locals.user.email === demoEmail ? [] : await store.categories() })
   }
   const overview: RequestHandler = async (_req, res) => {
-    res.json({ status: true, mensagem: 'Indicadores calculados.', resultado: await store.overview(res.locals.user) })
+    res.json({ status: true, mensagem: 'Indicadores calculados.', resultado: localShowcaseEnabled(res.locals.user.email, demoEmail) ? localShowcase.overview() : await store.overview(res.locals.user) })
   }
   const list: RequestHandler = async (req, res) => {
     const filter = listInput.parse(req.query)
+    if (localShowcaseEnabled(res.locals.user.email, demoEmail)) {
+      res.json({ status: true, mensagem: 'Fila fictícia.', resultado: [localShowcase.list(filter.status, filter.antes ?? 4_294_967_296)] })
+      return
+    }
     const page = await store.list(res.locals.user, filter.status, filter.antes ?? 4_294_967_296)
     if (res.locals.user.email === demoEmail) {
       page.items = page.items.map(ticket => ({ ...ticket, atendente: null, atendenteId: null }))
@@ -43,7 +48,13 @@ export function ticketControllers(store: Tickets) {
     res.status(201).json({ status: true, mensagem: 'Chamado criado.', resultado: [{ id }] })
   }
   const detail: RequestHandler = async (req, res) => {
-    const ticket = await store.ticket(res.locals.user, routeId.parse(req.params.id))
+    const id = routeId.parse(req.params.id)
+    if (localShowcaseEnabled(res.locals.user.email, demoEmail)) {
+      const ticket = localShowcase.detail(id)
+      res.status(ticket ? 200 : 404).json({ status: Boolean(ticket), mensagem: ticket ? 'Chamado fictício.' : 'Chamado não encontrado.', resultado: ticket ? [ticket] : [] })
+      return
+    }
+    const ticket = await store.ticket(res.locals.user, id)
     if (!ticket) {
       res.status(404).json({ status: false, mensagem: 'Chamado não encontrado.', resultado: [] })
       return
@@ -66,6 +77,12 @@ export function ticketControllers(store: Tickets) {
   const history: RequestHandler = async (req, res) => {
     const id = routeId.parse(req.params.id)
     const filter = historyInput.parse(req.query)
+    if (localShowcaseEnabled(res.locals.user.email, demoEmail)) {
+      const items = localShowcase.history(id)
+      res.status(items ? 200 : 404).json({ status: Boolean(items), mensagem: items ? 'Conversa fictícia.' : 'Chamado não encontrado.',
+        resultado: items ? [{ items: items.filter(item => !filter.antes || item.ordem < filter.antes), next: null, receipts: [] }] : [] })
+      return
+    }
     if (!(await store.ticket(res.locals.user, id))) {
       res.status(404).json({ status: false, mensagem: 'Chamado não encontrado.', resultado: [] })
       return

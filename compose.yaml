@@ -37,6 +37,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 3002
+      NODE_ENV: development
       DB_PROFILE: local
       DB_HOST: mysql
       DB_PORT: 3306

@@ -57,3 +57,9 @@ SLA avançado e avaliações ficam para versões futuras. A carga de demonstraç
 ## Primeiro acesso à demonstração
 
 A tela de acesso é exibida imediatamente. O botão da demonstração é habilitado após a API confirmar a disponibilidade. Falhas transitórias na leitura são recuperadas em até seis tentativas. Se o ambiente continuar indisponível, use **Tentar novamente**. O acesso ao chat e aos chamados continua sujeito às permissões do servidor.
+
+## Vitrine local ampliada
+
+Em desenvolvimento local, a conta demonstrativa mostra uma caixa fictícia isolada com 80 chamados, 15 clientes, seis atendentes, 250 mensagens e histórico em 30 dias. A etapa aguardando resposta aparece na vitrine como detalhe de um chamado em atendimento. A conversa demonstrativa é somente leitura, sem acesso ao socket ou a chamados operacionais. A sessão é habilitada pelo seed local.
+
+O inicializador consolidado está em [Start-PortfolioLocal.ps1](../documentacao/Start-PortfolioLocal.ps1).

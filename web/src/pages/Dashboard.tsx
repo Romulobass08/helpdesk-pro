@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Button, ErrorMessage, Input, Loading } from '../components/components.js'
 import { errorMessage, useAuth } from '../contexts/AuthContext.js'
 import { priorityLabels, request, statusLabels, type Category, type Status, type Ticket } from '../services/tickets.js'
-import { Cards, Form, Heading, Panel, Queue, Row, Stack } from './Dashboard.styles.js'
+import { Cards, Desk, Form, Heading, Panel, Queue, Row, Stack } from './Dashboard.styles.js'
 
 type Page = { items: Ticket[]; next: number | null }
 type Count = { status: Status; total: number }
@@ -67,17 +67,10 @@ export function Dashboard() {
   }
 
   return <Stack>
-    <Heading><div><h1>Visão geral</h1><p>{user?.papel === 'cliente' ? 'Acompanhe suas solicitações de suporte.' : 'Acompanhe a fila e organize o atendimento.'}</p></div>
+    <Heading><div><span className="eyebrow">OPERAÇÕES DE SUPORTE</span><h1>Central de atendimento</h1><p>{user?.papel === 'cliente' ? 'Acompanhe suas solicitações de suporte.' : 'Acompanhe a fila e organize o atendimento.'}</p></div>
       {user?.papel === 'cliente' && user.email !== 'demo@helpdesk.example.test' && <Button type="button" onClick={() => setShowForm(!showForm)}>{showForm ? 'Fechar formulário' : 'Abrir chamado'}</Button>}
     </Heading>
     {error && <ErrorMessage>{error}</ErrorMessage>}
-    <Cards aria-label="Chamados por status">
-      {(['', ...Object.keys(statusLabels)] as (Status | '')[]).map(key => <button key={key} type="button"
-        aria-pressed={key === status} onClick={() => { if (key !== status) { setError(''); setPage(null); setStatus(key) } }}>
-        {key ? statusLabels[key] : 'Todos os chamados'}
-        <strong>{key ? counts.find(item => item.status === key)?.total ?? 0 : counts.reduce((sum,item) => sum + Number(item.total), 0)}</strong>
-      </button>)}
-    </Cards>
     {showForm && <Panel>
       <h2>Novo chamado</h2>
       <Form onSubmit={create}>
@@ -94,14 +87,24 @@ export function Dashboard() {
         </Row>
       </Form>
     </Panel>}
-    <Panel><h2>Chamados</h2>
+    <Desk><Cards aria-label="Chamados por status">
+      {(['', ...Object.keys(statusLabels)] as (Status | '')[]).map(key => <button key={key} type="button"
+        aria-pressed={key === status} onClick={() => { if (key !== status) { setError(''); setPage(null); setStatus(key) } }}>
+        {key ? statusLabels[key] : 'Todos os chamados'}
+        <strong>{key ? counts.find(item => item.status === key)?.total ?? 0 : counts.reduce((sum,item) => sum + Number(item.total), 0)}</strong>
+      </button>)}
+    </Cards>
+    <Panel className="inbox"><h2>Caixa de chamados</h2><p>Confira o assunto, a prioridade e a equipe responsável.</p>
       {!page && !error && <Loading />}
       {page?.items.length === 0 && <p>Nenhum chamado neste filtro.</p>}
       {page && <Queue>{page.items.map(ticket => <li key={ticket.id}>
-        <Link to={'/chamados/' + ticket.id}><strong>#{ticket.id} · {ticket.titulo}</strong>
-          <span>{ticket.categoria} · {priorityLabels[ticket.prioridade]} · {statusLabels[ticket.status]}</span></Link>
+        <Link to={'/chamados/' + ticket.id}>
+          <span className="ticket-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 5h18v12h-5l-4 4v-4H3z" /></svg></span>
+          <span className="ticket-subject"><strong>{ticket.titulo}</strong><small>#{ticket.id} · {ticket.categoria} · {ticket.atendente ?? 'Sem responsável'}</small></span>
+          <span className="ticket-status"><b data-priority={ticket.prioridade}>{priorityLabels[ticket.prioridade]}</b><small>{ticket.etapaDemo ?? statusLabels[ticket.status]}</small></span>
+        </Link>
       </li>)}</Queue>}
       {page?.next && <Button type="button" onClick={() => void more()} disabled={loadingMore}>Carregar mais</Button>}
-    </Panel>
+    </Panel></Desk>
   </Stack>
 }

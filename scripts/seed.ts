@@ -1,3 +1,4 @@
+import { seedDemoIdentity } from './seed-demo-identity.js'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -72,6 +73,7 @@ async function seed() {
     [userIds[2], '367088f7-4f11-4f14-ae08-be7c40487d6d', 'Recebi seu chamado de teste e estou verificando a exportação.', 'demo-exportar', userIds[0]])
     await connection.execute('UPDATE TblChamado SET ultimaMensagem=GREATEST(ultimaMensagem,1) WHERE referenciaSeed=? AND clienteId=?',
       ['demo-exportar',userIds[0]])
+    await seedDemoIdentity(connection, 'cliente')
     await connection.commit()
     console.log('Seed local concluído. Consulte ACESSOS-TESTE.txt.')
   } catch (error) {

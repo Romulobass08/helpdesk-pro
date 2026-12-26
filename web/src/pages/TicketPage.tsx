@@ -1,3 +1,4 @@
+import { DemoConversation } from '../components/DemoConversation.js'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Chat } from '../components/Chat.js'
@@ -64,7 +65,7 @@ function TicketDetails({ id }: { id: number }) {
             </Form>}
         </Panel>
         {user.email === 'demo@helpdesk.example.test'
-          ? <Panel><h2>Conversa</h2><p>O chat fica disponível para contas de atendimento.</p></Panel>
+          ? <DemoConversation id={id} token={accessToken} />
           : <Chat id={id} token={accessToken} userId={user.id} />}
       </Workspace>
     </>}

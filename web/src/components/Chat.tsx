@@ -157,7 +157,7 @@ export function Chat({ id, token, userId }: { id: number; token: string; userId:
       {next && <Button type="button" disabled={loadingOlder} onClick={() => void older()}>Mensagens anteriores</Button>}
       {historySynced && items.length === 0 && <p>Inicie a conversa enviando uma mensagem.</p>}
       <ul aria-label="Histórico da conversa">{items.map(message => <li key={message.id} data-own={message.autorId === userId}>
-        <small>{message.autor} · {new Date(message.criadoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small>
+        <small className="message-meta"><span className="avatar" aria-hidden="true">{message.autor.slice(0, 2).toUpperCase()}</span>{message.autor} · {new Date(message.criadoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small>
         <p>{message.texto}</p>
         {message.autorId === userId && <small>{Object.entries(receipts).some(([reader,last]) => Number(reader) !== userId && last >= message.ordem) ? 'Lida' : 'Enviada'}</small>}
       </li>)}</ul>
