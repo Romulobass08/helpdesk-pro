@@ -6,7 +6,7 @@ export const Button = styled.button`
   border: 1px solid transparent;
   border-radius: 9px;
   background: ${({ theme }) => theme.brand};
-  color: white;
+  color: #18181B;
   font-weight: 650;
   cursor: pointer;
   &:hover { background: ${({ theme }) => theme.hover}; }
