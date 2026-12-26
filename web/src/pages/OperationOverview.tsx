@@ -29,7 +29,7 @@ export function OperationBreakdown({ categories, priorities, team, days, average
   const max = Math.max(1, ...days.flatMap(([, value]) => [value.abertos, value.resolvidos ?? 0]))
   const resolution = days.some(([, value]) => value.resolvidos !== undefined)
   return <Columns>
-      <Panel><h2>Volume de atendimento</h2><Row><small>🟠 Abertos</small>{resolution && <small>🟢 Resolvidos</small>}</Row>
+      <Panel><h2>Volume de atendimento</h2><Row><small>Abertos</small>{resolution && <small>Resolvidos</small>}</Row>
         {days.length > 0 && <>
           <Timeline aria-hidden="true">{days.map(([day, value]) => <span key={day} title={day}>
             <i style={{ height: value.abertos / max * 100 + '%' }} />{resolution && <i style={{ height: (value.resolvidos ?? 0) / max * 100 + '%' }} />}

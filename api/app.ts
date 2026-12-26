@@ -50,7 +50,7 @@ function readCookie(value: unknown) {
 }
 
 export function createApp(store: Store, config: {
-  secret: string; origins: string[]; secureCookie: boolean; bcryptCost?: number; registrationEnabled?: boolean; tickets?: Tickets
+  secret: string; origins: string[]; secureCookie: boolean; bcryptCost?: number; registrationEnabled?: boolean; demoEnabled?: boolean; tickets?: Tickets
 }) {
   const app = express()
   const cost = config.bcryptCost ?? 12
@@ -159,10 +159,12 @@ export function createApp(store: Store, config: {
   }
 
   app.get('/api/auth/demo', async (_req, res) => {
+    if (config.demoEnabled === false) throw new HttpError(404, 'Rota não encontrada.')
     reply(res, 200, 'Disponibilidade da demonstração.', [{ disponivel: Boolean(await demoAccount()) }])
   })
 
   app.post('/api/auth/demo', allowedOrigin, authLimiter, async (_req, res) => {
+    if (config.demoEnabled === false) throw new HttpError(404, 'Rota não encontrada.')
     const account = await demoAccount()
     if (!account) throw new HttpError(503, 'Demonstração indisponível no momento.')
     await openSession(res, account.id)

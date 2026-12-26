@@ -42,7 +42,7 @@ export function TicketDetails({ id, embedded = false }: { id: number; embedded?:
   }
 
   return <Stack>
-    {!embedded && <Link to="/">Voltar aos chamados</Link>}
+    {!embedded && <Link to="/dashboard">Voltar aos chamados</Link>}
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {!ticket && !error && <Loading />}
     {ticket && user && accessToken && <>

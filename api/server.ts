@@ -56,7 +56,8 @@ const app = createApp(auth, {
   secret: env.JWT_SECRET,
   origins: production ? [webOrigin] : [webOrigin, appOrigin],
   secureCookie: env.COOKIE_SECURE === 'true',
-  registrationEnabled: !production,
+  registrationEnabled: false,
+  demoEnabled: false,
   tickets,
 })
 
