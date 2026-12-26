@@ -13,7 +13,7 @@ export function TicketPage() {
   return <TicketDetails key={id} id={Number(id)} />
 }
 
-function TicketDetails({ id }: { id: number }) {
+export function TicketDetails({ id, embedded = false }: { id: number; embedded?: boolean }) {
   const { user, accessToken } = useAuth()
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const [error, setError] = useState('')
@@ -42,7 +42,7 @@ function TicketDetails({ id }: { id: number }) {
   }
 
   return <Stack>
-    <Link to="/">Voltar aos chamados</Link>
+    {!embedded && <Link to="/">Voltar aos chamados</Link>}
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {!ticket && !error && <Loading />}
     {ticket && user && accessToken && <>

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { DemoAccess } from '../DemoAccess.js'
 import { isTemporaryReadError } from '../demo-read.js'
 import { useState, type FormEvent } from 'react'
@@ -32,6 +33,7 @@ export function Login() {
       <Input label="Senha" name="senha" type="password" autoComplete="current-password" required minLength={12} maxLength={72} />
       <Button disabled={busy || auth.loading}>{busy ? 'Entrando…' : 'Entrar'}</Button>
     </form>
+    <Link to="/demo">Experimentar simulação sem conta</Link>
     <DemoAccess api={api} Button={Button} disabled={busy || auth.loading} recover={demoRetry} enter={async () => {
       setBusy(true)
       setError('')

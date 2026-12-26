@@ -5,6 +5,7 @@ export const priorities = ['baixa', 'normal', 'alta', 'urgente'] as const
 export const statuses = ['aberto', 'em_atendimento', 'resolvido'] as const
 export type Status = typeof statuses[number]
 export type Priority = typeof priorities[number]
+export type QueueFilters = { busca?: string; prioridade?: Priority; categoria?: string; responsavel?: string }
 
 const ticketSelect = `SELECT c.id,c.clienteId,c.atendenteId,c.categoriaId,c.titulo,c.descricao,c.prioridade,c.status,c.criadoEm,
   k.nome AS categoria, u.nome AS cliente, a.nome AS atendente
@@ -30,11 +31,54 @@ export function ticketStore(pool: Pool) {
         WHERE (? <> 'cliente' OR clienteId=?) GROUP BY status`, [user.papel,user.id])
       return rows
     },
-    async list(user: User, status: Status | undefined, before: number) {
+    async metrics(user: User, includeTeam: boolean) {
+      const scope = "WHERE (? <> 'cliente' OR c.clienteId=?)"
+      const params = [user.papel, user.id]
+      const [[distribution], [days], [team]] = await Promise.all([
+        pool.execute<RowDataPacket[]>(`
+          SELECT k.nome AS categoria,c.prioridade,COUNT(*) AS total FROM TblChamado c
+          JOIN TblCategoria k ON k.id=c.categoriaId ${scope}
+          GROUP BY k.nome,c.prioridade`, params),
+        pool.execute<RowDataPacket[]>(`
+          SELECT DATE_FORMAT(c.criadoEm,'%Y-%m-%d') AS dia,COUNT(*) AS abertos FROM TblChamado c
+          ${scope} AND c.criadoEm >= UTC_DATE() - INTERVAL 29 DAY
+          GROUP BY dia ORDER BY dia`, params),
+        includeTeam ? pool.execute<RowDataPacket[]>(`
+          SELECT a.nome AS nome, COUNT(*) AS total FROM TblChamado c
+          JOIN TblUsuario a ON a.id=c.atendenteId ${scope}
+          GROUP BY a.id,a.nome ORDER BY total DESC,a.nome`, params) : Promise.resolve([[]]),
+      ])
+      return { distribution, days, team }
+    },
+    async list(user: User, status: Status | undefined, before: number, filters: QueueFilters = {}, includeUnread = false) {
+      const conditions: string[] = []
+      const values: (string | number | null)[] = [user.papel, user.id, status ?? null, status ?? null, before]
+      if (filters.busca) {
+        conditions.push('(LOCATE(?,c.titulo)>0 OR LOCATE(?,u.nome)>0)')
+        values.push(filters.busca, filters.busca)
+      }
+      if (filters.prioridade) { conditions.push('c.prioridade=?'); values.push(filters.prioridade) }
+      if (filters.categoria) { conditions.push('k.nome=?'); values.push(filters.categoria) }
+      if (filters.responsavel === 'sem') conditions.push('c.atendenteId IS NULL')
+      else if (filters.responsavel) { conditions.push('LOCATE(?,a.nome)>0'); values.push(filters.responsavel) }
+      const extra = conditions.length ? ' AND ' + conditions.join(' AND ') : ''
       const [rows] = await pool.execute<RowDataPacket[]>(`${ticketSelect}
-        WHERE (? <> 'cliente' OR c.clienteId=?) AND (? IS NULL OR c.status=?) AND c.id<?
-        ORDER BY c.id DESC LIMIT 21`, [user.papel,user.id,status ?? null,status ?? null,before])
-      return { items: rows.slice(0,20), next: rows.length > 20 ? rows[19].id : null }
+        WHERE (? <> 'cliente' OR c.clienteId=?) AND (? IS NULL OR c.status=?) AND c.id<?${extra}
+        ORDER BY c.id DESC LIMIT 21`, values)
+      const items = rows.slice(0,20)
+      if (includeUnread && items.length) {
+        const placeholders = items.map(() => '?').join(',')
+        const [unread] = await pool.execute<RowDataPacket[]>(`
+          SELECT m.chamadoId,COUNT(*) AS total FROM TblMensagem m
+          JOIN TblChamado c ON c.id=m.chamadoId
+          LEFT JOIN TblLeitura l ON l.chamadoId=m.chamadoId AND l.usuarioId=?
+          WHERE m.chamadoId IN (${placeholders}) AND (? <> 'cliente' OR c.clienteId=?)
+            AND m.autorId<>? AND m.ordem>COALESCE(l.ordem,0)
+          GROUP BY m.chamadoId`, [user.id, ...items.map(item => item.id), user.papel, user.id, user.id])
+        const unreadByTicket = new Map(unread.map(row => [row.chamadoId, Number(row.total)]))
+        for (const item of items) item.naoLidas = unreadByTicket.get(item.id) ?? 0
+      }
+      return { items, next: rows.length > 20 ? rows[19].id : null }
     },
     async create(user: User, input: { titulo: string; descricao: string; categoriaId: number; prioridade: Priority }) {
       const [result] = await pool.execute<ResultSetHeader>(`INSERT INTO TblChamado (clienteId,categoriaId,titulo,descricao,prioridade)

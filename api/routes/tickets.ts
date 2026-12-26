@@ -6,6 +6,7 @@ export function ticketRoutes(app: Express, authenticate: RequestHandler, origin:
   const controller = ticketControllers(store)
   app.get('/api/categorias', authenticate, controller.categories)
   app.get('/api/dashboard', authenticate, controller.overview)
+  app.get('/api/dashboard/indicadores', authenticate, controller.metrics)
   app.get('/api/chamados', authenticate, controller.list)
   app.post('/api/chamados', origin, authenticate, controller.create)
   app.get('/api/chamados/:id', authenticate, controller.detail)

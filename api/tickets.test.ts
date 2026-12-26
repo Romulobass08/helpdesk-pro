@@ -58,3 +58,16 @@ test('mensagem reaproveita a chave de reenvio e leitura avança sem regredir', a
   assert.deepEqual(first.calls[2].values,[8,17,10,'outra referência','Nova'])
   assert.deepEqual(first.calls[3].values,[10,8])
 })
+
+test('busca combina filtros parametrizados e calcula não lidas para os chamados retornados', async () => {
+  const { store, calls } = queries([[{ id: 8 }], [{ chamadoId: 8, total: '2' }]])
+  const page = await store.list(client, 'aberto', 30, {
+    busca: 'acesso', prioridade: 'alta', categoria: 'Acesso', responsavel: 'sem',
+  }, true)
+  assert.equal(page.items[0].naoLidas, 2)
+  assert.match(calls[0].sql, /LOCATE\(\?,c\.titulo\)>0 OR LOCATE\(\?,u\.nome\)>0/)
+  assert.match(calls[0].sql, /c\.atendenteId IS NULL/)
+  assert.deepEqual(calls[0].values, ['cliente', 17, 'aberto', 'aberto', 30, 'acesso', 'acesso', 'alta', 'Acesso'])
+  assert.match(calls[1].sql, /m\.ordem>COALESCE\(l\.ordem,0\)/)
+  assert.deepEqual(calls[1].values, [17, 8, 'cliente', 17, 17])
+})

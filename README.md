@@ -63,3 +63,11 @@ A tela de acesso é exibida imediatamente. O botão da demonstração é habilit
 Em desenvolvimento local, a conta demonstrativa mostra uma caixa fictícia isolada com 80 chamados, 15 clientes, seis atendentes, 250 mensagens e histórico em 30 dias. A etapa aguardando resposta aparece na vitrine como detalhe de um chamado em atendimento. A conversa demonstrativa é somente leitura, sem acesso ao socket ou a chamados operacionais. A sessão é habilitada pelo seed local.
 
 O inicializador consolidado está em [Start-PortfolioLocal.ps1](../documentacao/Start-PortfolioLocal.ps1).
+
+### Vitrine interativa
+
+Acesse [a demonstração local](http://localhost:5175/demo) sem credenciais. A fila fictícia reúne 80 chamados, 15 clientes, seis atendentes e 250 mensagens. Abra um chamado simulado, atribua um atendente, envie mensagens dos dois lados e resolva o atendimento para ver os indicadores atualizados. **Restaurar cenário** descarta as alterações. A conversa simulada funciona no navegador sem abrir sessão ou conexão Socket.IO.
+
+O seed local prepara as contas e os registros de integração no MySQL. A carga maior da vitrine é um cenário versionado em código. No ambiente local, o acesso demonstrativo autenticado lê esse cenário por rotas restritas. A central autenticada usa os dados permitidos à sessão e calcula mensagens não lidas a partir dos recibos de leitura, excluindo mensagens do próprio usuário.
+
+O painel operacional agrega categoria, prioridade, equipe e aberturas dos últimos 30 dias por data UTC. O banco operacional não registra o instante da resolução. A série de resoluções e o tempo até resolver aparecem na simulação, que possui datas fictícias explícitas.

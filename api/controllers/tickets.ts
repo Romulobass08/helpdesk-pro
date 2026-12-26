@@ -7,7 +7,10 @@ import type { User } from '../database/store.js'
 
 export const identifier = z.number().int().positive().max(4_294_967_295)
 const routeId = z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(identifier)
-const listInput = z.strictObject({ status: z.enum(statuses).optional(), antes: routeId.optional() })
+const listInput = z.strictObject({ status: z.enum(statuses).optional(), antes: routeId.optional(),
+  busca: z.string().trim().min(1).max(120).optional(), prioridade: z.enum(priorities).optional(),
+  categoria: z.string().trim().min(1).max(100).optional(), responsavel: z.string().trim().min(1).max(100).optional(),
+})
 const historyInput = z.strictObject({ antes: routeId.optional() })
 const createInput = z.strictObject({
   titulo: z.string().trim().min(4).max(120), descricao: z.string().trim().min(8).max(2000),
@@ -22,13 +25,22 @@ export function ticketControllers(store: Tickets) {
   const overview: RequestHandler = async (_req, res) => {
     res.json({ status: true, mensagem: 'Indicadores calculados.', resultado: localShowcaseEnabled(res.locals.user.email, demoEmail) ? localShowcase.overview() : await store.overview(res.locals.user) })
   }
+  const metrics: RequestHandler = async (_req, res) => {
+    const user: User = res.locals.user
+    if (localShowcaseEnabled(user.email, demoEmail)) {
+      res.json({ status: true, mensagem: 'Indicadores fictícios.', resultado: [localShowcase.metrics()] })
+      return
+    }
+    res.json({ status: true, mensagem: 'Indicadores calculados.', resultado: [await store.metrics(user, user.email !== demoEmail)] })
+  }
   const list: RequestHandler = async (req, res) => {
     const filter = listInput.parse(req.query)
     if (localShowcaseEnabled(res.locals.user.email, demoEmail)) {
-      res.json({ status: true, mensagem: 'Fila fictícia.', resultado: [localShowcase.list(filter.status, filter.antes ?? 4_294_967_296)] })
+      res.json({ status: true, mensagem: 'Fila fictícia.', resultado: [localShowcase.list(filter.status, filter.antes ?? 4_294_967_296, filter)] })
       return
     }
-    const page = await store.list(res.locals.user, filter.status, filter.antes ?? 4_294_967_296)
+    const filters = res.locals.user.email === demoEmail ? { ...filter, responsavel: undefined } : filter
+    const page = await store.list(res.locals.user, filter.status, filter.antes ?? 4_294_967_296, filters, res.locals.user.email !== demoEmail)
     if (res.locals.user.email === demoEmail) {
       page.items = page.items.map(ticket => ({ ...ticket, atendente: null, atendenteId: null }))
     }
@@ -94,5 +106,5 @@ export function ticketControllers(store: Tickets) {
     const page = await store.messages(id, filter.antes)
     res.json({ status: true, mensagem: 'Histórico encontrado.', resultado: [{ ...page, receipts: await store.receipts(id) }] })
   }
-  return { categories, overview, list, create, detail, update, history }
+  return { categories, overview, metrics, list, create, detail, update, history }
 }

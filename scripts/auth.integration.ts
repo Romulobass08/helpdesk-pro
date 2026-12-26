@@ -34,6 +34,22 @@ test('API local com MySQL autentica, renova, revoga e distingue os papéis do se
     const headers = { Authorization: `Bearer ${accessToken}` }
     const role = await fetch(`${base}/admin`, { headers, redirect: 'error', signal: AbortSignal.timeout(5000) })
     assert.equal(role.status, admin ? 200 : 403)
+    const metrics = await fetch(`${base}/dashboard/indicadores`, { headers })
+    assert.equal(metrics.status, 200)
+    const { resultado: [summary] } = await metrics.json()
+    assert.ok(Array.isArray(summary.distribution) && Array.isArray(summary.days) && Array.isArray(summary.team))
+    const list = await fetch(`${base}/chamados`, { headers })
+    assert.equal(list.status, 200)
+    const { resultado: [available] } = await list.json()
+    const sample = available.items[0] as { id: number; titulo: string; prioridade: string } | undefined
+    if (sample) {
+      const query = new URLSearchParams({ busca: sample.titulo, prioridade: sample.prioridade })
+      const filtered = await fetch(`${base}/chamados?${query}`, { headers })
+      assert.equal(filtered.status, 200)
+      const { resultado: [page] } = await filtered.json()
+      assert.ok(page.items.some((item: { id: number; naoLidas: number }) =>
+        item.id === sample.id && Number.isInteger(item.naoLidas)))
+    }
     const logout = await fetch(`${base}/auth/logout`, {
       method: 'POST', headers: { Origin: origin, Cookie: refreshedCookie }, redirect: 'error', signal: AbortSignal.timeout(5000),
     })

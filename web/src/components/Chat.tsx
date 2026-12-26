@@ -147,7 +147,7 @@ export function Chat({ id, token, userId }: { id: number; token: string; userId:
   }
 
   return <ChatBox>
-    <header><h2>Conversa</h2><small role="status">{connected ? (online.some(person => person !== userId) ? 'Participante online' : 'Nenhum outro participante online') : 'Chat desconectado'}</small></header>
+    <header><h2>Conversa</h2><small role="status">{connected ? (online.some(person => person !== userId) ? 'Socket.IO conectado · participante online' : 'Socket.IO conectado · aguardando participante') : 'Chat desconectado'}</small></header>
     {error && <ErrorMessage>{error}</ErrorMessage>}
     {(!connected || !historySynced) && <Button type="button" onClick={() => socketRef.current?.disconnect().connect()}>Reconectar</Button>}
     <Messages ref={scroll} onScroll={event => {

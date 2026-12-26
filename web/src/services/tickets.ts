@@ -4,7 +4,7 @@ export const priorityLabels = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta', 
 export const statusLabels = { aberto: 'Aberto', em_atendimento: 'Em atendimento', resolvido: 'Resolvido' }
 export type Status = keyof typeof statusLabels
 export type Priority = keyof typeof priorityLabels
-export type Ticket = { etapaDemo?: string | null;
+export type Ticket = { etapaDemo?: string | null; naoLidas?: number;
   id: number; titulo: string; descricao: string; categoria: string; cliente: string; atendente: string | null
   prioridade: Priority; status: Status; criadoEm: string
 }

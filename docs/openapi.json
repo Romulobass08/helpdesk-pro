@@ -595,6 +595,50 @@
               "minimum": 1,
               "maximum": 4294967295
             }
+          },
+          {
+            "name": "busca",
+            "in": "query",
+            "description": "Busca por assunto e cliente.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "prioridade",
+            "in": "query",
+            "description": "Prioridade do chamado.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "baixa",
+                "normal",
+                "alta",
+                "urgente"
+              ]
+            }
+          },
+          {
+            "name": "categoria",
+            "in": "query",
+            "description": "Nome da categoria.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "responsavel",
+            "in": "query",
+            "description": "Trecho do nome do atendente ou sem para a fila sem responsável.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           }
         ]
       },
@@ -852,6 +896,32 @@
             }
           }
         ]
+      }
+    },
+    "/dashboard/indicadores": {
+      "get": {
+        "summary": "Distribuição e série de chamados disponíveis na sessão",
+        "description": "Retorna distribution (categoria, prioridade e total), days (aberturas por dia UTC) e team (chamados atribuídos). A demonstração local também inclui resoluções fictícias por dia.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicadores calculados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sucesso"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sessão inválida"
+          }
+        }
       }
     }
   },
