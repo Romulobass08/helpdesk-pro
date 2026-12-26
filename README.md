@@ -2,7 +2,7 @@
 
 ## Demonstração pública
 
-Abra o [site publicado](https://helpdesk-pro-romulobass08.vercel.app/login) e escolha **Experimentar demonstração**. O botão cria uma sessão individual sem exigir cadastro ou senha. A demonstração oferece chamados fictícios da conta de cliente, com abertura, edição e chat bloqueados. Os perfis de atendente e administrador são exclusivos da homologação privada.
+Abra a [demonstração pública](https://helpdesk-pro-romulobass08.vercel.app/demo). Explore 80 chamados, faça uma atribuição e simule o atendimento e a resolução. A vitrine funciona inteiramente no navegador, sem consumir a API operacional. A [área particular](https://helpdesk-pro-romulobass08.vercel.app/login) exige sessão e não oferece cadastro.
 
 
 Central de atendimento fictícia para acompanhar chamados e conversar com a equipe em tempo real. Clientes consultam seus próprios chamados. Atendentes acompanham a fila e assumem chamados disponíveis. Administradores podem atualizar qualquer chamado. A conversa tem histórico paginado, presença na sala, indicação de digitação e recibos de leitura.
@@ -52,15 +52,11 @@ Os testes HTTP precisam de loopback. A integração de autenticação usa os ace
 - [Diagnóstico](docs/TROUBLESHOOTING.md) e [decisões técnicas](docs/TECHNICAL-DECISIONS.md)
 - [Material de estudo](docs/STUDY-GUIDE.md)
 
-SLA avançado e avaliações ficam para versões futuras. A carga de demonstração desta versão é local. Nenhuma instância pública foi criada.
-
-## Primeiro acesso à demonstração
-
-A tela de acesso é exibida imediatamente. O botão da demonstração é habilitado após a API confirmar a disponibilidade. Falhas transitórias na leitura são recuperadas em até seis tentativas. Se o ambiente continuar indisponível, use **Tentar novamente**. O acesso ao chat e aos chamados continua sujeito às permissões do servidor.
+SLA avançado e avaliações ficam para versões futuras. A carga fictícia pública é distribuída com o frontend.
 
 ## Vitrine local ampliada
 
-Em desenvolvimento local, a conta demonstrativa mostra uma caixa fictícia isolada com 80 chamados, 15 clientes, seis atendentes, 250 mensagens e histórico em 30 dias. A etapa aguardando resposta aparece na vitrine como detalhe de um chamado em atendimento. A conversa demonstrativa é somente leitura, sem acesso ao socket ou a chamados operacionais. A sessão é habilitada pelo seed local.
+A vitrine reutiliza o cenário de 80 chamados e 250 mensagens, sem emitir sessões na API.
 
 O inicializador consolidado está em [Start-PortfolioLocal.ps1](../documentacao/Start-PortfolioLocal.ps1).
 
@@ -68,6 +64,6 @@ O inicializador consolidado está em [Start-PortfolioLocal.ps1](../documentacao/
 
 Acesse [a demonstração local](http://localhost:5175/demo) sem credenciais. A fila fictícia reúne 80 chamados, 15 clientes, seis atendentes e 250 mensagens. Abra um chamado simulado, atribua um atendente, envie mensagens dos dois lados e resolva o atendimento para ver os indicadores atualizados. **Restaurar cenário** descarta as alterações. A conversa simulada funciona no navegador sem abrir sessão ou conexão Socket.IO.
 
-O seed local prepara as contas e os registros de integração no MySQL. A carga maior da vitrine é um cenário versionado em código. No ambiente local, o acesso demonstrativo autenticado lê esse cenário por rotas restritas. A central autenticada usa os dados permitidos à sessão e calcula mensagens não lidas a partir dos recibos de leitura, excluindo mensagens do próprio usuário.
+O seed local prepara as contas e os registros de integração no MySQL. A carga maior da vitrine é um cenário versionado em código. A central autenticada usa os dados permitidos à sessão e calcula mensagens não lidas a partir dos recibos de leitura, excluindo mensagens do próprio usuário.
 
 O painel operacional agrega categoria, prioridade, equipe e aberturas dos últimos 30 dias por data UTC. O banco operacional não registra o instante da resolução. A série de resoluções e o tempo até resolver aparecem na simulação, que possui datas fictícias explícitas.
